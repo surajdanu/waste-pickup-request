@@ -1,0 +1,1291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WasteFinder — Clean City Initiative</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+/* ─── DESIGN TOKENS ───────────────────────────────────────────────────────── */
+:root {
+  --ink:        #0c1a0e;
+  --ink-2:      #243327;
+  --ink-3:      #4d6550;
+  --ink-4:      #7a9c7e;
+  --paper:      #f6f3ec;
+  --paper-2:    #edeae1;
+  --paper-3:    #dedad0;
+  --paper-4:    #ccc8bc;
+  --forest:     #1e5c3a;
+  --forest-2:   #2d7a52;
+  --moss:       #52a47a;
+  --sage:       #a8d4b8;
+  --sage-light: #e4f2eb;
+  --amber:      #d4882a;
+  --amber-light:#fdf0db;
+  --red:        #b83228;
+  --red-light:  #fbe8e6;
+  --gold:       #c9a227;
+  --blue:       #1a5c8a;
+  --blue-light: #e4f0fa;
+
+  --sh-xs: 0 1px 2px rgba(12,26,14,.06);
+  --sh-sm: 0 2px 8px rgba(12,26,14,.08), 0 1px 3px rgba(12,26,14,.05);
+  --sh-md: 0 6px 20px rgba(12,26,14,.10), 0 2px 6px rgba(12,26,14,.06);
+  --sh-lg: 0 16px 48px rgba(12,26,14,.14), 0 4px 12px rgba(12,26,14,.08);
+  --sh-xl: 0 32px 80px rgba(12,26,14,.20), 0 8px 20px rgba(12,26,14,.10);
+
+  --r:    10px;
+  --r-lg: 18px;
+  --r-xl: 28px;
+  --ease: cubic-bezier(.4,0,.2,1);
+  --t:    .22s var(--ease);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 100vh;
+  line-height: 1.6;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+img { display: block; max-width: 100%; }
+button { font-family: inherit; cursor: pointer; }
+input, textarea, select { font-family: inherit; }
+
+/* ─── PAGE SYSTEM ─────────────────────────────────────────────────────────── */
+.pg { display: none !important; }
+.pg.on { display: block !important; }
+#pg-landing.on,
+#pg-user-auth.on,
+#pg-admin-auth.on { display: flex !important; }
+
+/* ─── GRAIN ───────────────────────────────────────────────────────────────── */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23g)' opacity='0.025'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 9999;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   LANDING
+═══════════════════════════════════════════════════════════════════════════ */
+#pg-landing {
+  min-height: 100vh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 2rem;
+  background: var(--ink);
+  position: relative;
+  overflow: hidden;
+}
+#pg-landing::before {
+  content: '';
+  position: absolute;
+  width: 900px; height: 900px;
+  background: radial-gradient(circle, rgba(30,92,58,.40) 0%, transparent 65%);
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  pointer-events: none;
+}
+#pg-landing::after {
+  content: '';
+  position: absolute;
+  width: 700px; height: 700px;
+  border: 1px solid rgba(82,164,122,.1);
+  border-radius: 50%;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  pointer-events: none;
+  box-shadow: 0 0 0 140px rgba(82,164,122,.04), 0 0 0 280px rgba(82,164,122,.025);
+}
+
+.land-eyebrow {
+  position: relative; z-index: 1;
+  font-size: .72rem; font-weight: 600; letter-spacing: .2em; text-transform: uppercase;
+  color: var(--moss); margin-bottom: 1.5rem;
+  display: flex; align-items: center; gap: .6rem;
+}
+.land-eyebrow::before, .land-eyebrow::after { content: ''; width: 32px; height: 1px; background: var(--moss); opacity: .5; }
+.land-title {
+  position: relative; z-index: 1;
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(3rem, 7vw, 5.5rem); font-weight: 400;
+  color: var(--paper); text-align: center; line-height: 1.1;
+  margin-bottom: .6rem; letter-spacing: -.02em;
+}
+.land-title em { font-style: italic; color: var(--sage); }
+.land-sub {
+  position: relative; z-index: 1;
+  font-size: 1rem; color: rgba(246,243,236,.38);
+  text-align: center; letter-spacing: .04em; margin-bottom: 4.5rem;
+}
+.role-grid { position: relative; z-index: 1; display: flex; gap: 1.25rem; flex-wrap: wrap; justify-content: center; }
+.role-card {
+  background: rgba(246,243,236,.055); border: 1px solid rgba(246,243,236,.1);
+  border-radius: var(--r-xl); padding: 2.75rem 3rem; cursor: pointer;
+  transition: all .3s var(--ease); text-align: center; min-width: 230px;
+  position: relative; overflow: hidden;
+}
+.role-card::before { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(82,164,122,.08), transparent); opacity: 0; transition: opacity .3s; }
+.role-card:hover { transform: translateY(-6px); border-color: rgba(82,164,122,.35); box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+.role-card:hover::before { opacity: 1; }
+.role-icon { font-size: 2.6rem; margin-bottom: 1.1rem; }
+.role-name { font-family: 'Playfair Display', serif; font-size: 1.55rem; color: var(--paper); margin-bottom: .4rem; }
+.role-desc { font-size: .87rem; color: rgba(246,243,236,.42); line-height: 1.5; }
+.role-arrow { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; background: rgba(82,164,122,.15); border-radius: 50%; margin-top: 1.5rem; color: var(--sage); font-size: 1rem; transition: all .25s; }
+.role-card:hover .role-arrow { background: var(--forest-2); color: #fff; transform: translateX(3px); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   AUTH PAGES
+═══════════════════════════════════════════════════════════════════════════ */
+#pg-user-auth, #pg-admin-auth {
+  min-height: 100vh; align-items: center; justify-content: center;
+  background: var(--ink); padding: 2rem; position: relative;
+}
+#pg-user-auth::before, #pg-admin-auth::before {
+  content: ''; position: absolute; width: 600px; height: 600px;
+  background: radial-gradient(circle, rgba(30,92,58,.3) 0%, transparent 70%);
+  top: 50%; left: 50%; transform: translate(-50%,-50%); pointer-events: none;
+}
+.auth-card {
+  position: relative; z-index: 1;
+  background: rgba(246,243,236,.06); border: 1px solid rgba(246,243,236,.11);
+  border-radius: var(--r-xl); padding: 3rem 2.75rem;
+  width: 100%; max-width: 420px;
+  backdrop-filter: blur(12px); box-shadow: var(--sh-xl);
+}
+.auth-back { display: inline-flex; align-items: center; gap: .4rem; font-size: .85rem; color: rgba(246,243,236,.35); cursor: pointer; margin-bottom: 2.25rem; transition: color var(--t); user-select: none; }
+.auth-back:hover { color: var(--sage); }
+.auth-badge { display: inline-flex; align-items: center; gap: .5rem; font-size: .72rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--moss); background: rgba(82,164,122,.12); border: 1px solid rgba(82,164,122,.2); border-radius: 20px; padding: .3rem .9rem; margin-bottom: 1.25rem; }
+.auth-h { font-family: 'Playfair Display', serif; font-size: 2.1rem; color: var(--paper); line-height: 1.15; margin-bottom: .45rem; }
+.auth-sub { font-size: .9rem; color: rgba(246,243,236,.4); margin-bottom: 2rem; line-height: 1.55; }
+.auth-field { margin-bottom: 1.1rem; }
+.auth-lbl { display: block; font-size: .72rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: rgba(246,243,236,.5); margin-bottom: .5rem; }
+.auth-inp { width: 100%; background: rgba(246,243,236,.07); border: 1px solid rgba(246,243,236,.14); border-radius: var(--r); color: var(--paper); padding: .9rem 1.1rem; font-size: 1rem; transition: border-color var(--t), background var(--t); }
+.auth-inp:focus { outline: none; border-color: rgba(82,164,122,.6); background: rgba(246,243,236,.1); }
+.auth-inp::placeholder { color: rgba(246,243,236,.2); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   BUTTONS
+═══════════════════════════════════════════════════════════════════════════ */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; padding: .72rem 1.6rem; border: none; border-radius: var(--r); font-size: .92rem; font-weight: 500; cursor: pointer; transition: all var(--t); white-space: nowrap; text-decoration: none; line-height: 1; }
+.btn:disabled { opacity: .5; cursor: not-allowed !important; transform: none !important; filter: none !important; }
+.btn-full { width: 100%; }
+.btn-lg { padding: .95rem 2rem; font-size: 1rem; }
+.btn-forest { background: var(--forest); color: #fff; }
+.btn-forest:hover:not(:disabled) { background: var(--forest-2); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(30,92,58,.4); }
+.btn-paper { background: var(--paper); color: var(--ink); border: 1.5px solid var(--paper-3); }
+.btn-paper:hover:not(:disabled) { border-color: var(--forest-2); color: var(--forest); }
+.btn-amber { background: var(--amber); color: #fff; }
+.btn-amber:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(212,136,42,.35); }
+.btn-ghost { background: transparent; border: 1.5px solid var(--paper-3); color: var(--ink-3); }
+.btn-ghost:hover:not(:disabled) { border-color: var(--forest); color: var(--forest); }
+.btn-blue { background: var(--blue); color: #fff; }
+.btn-blue:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(26,92,138,.35); }
+.btn-cta { width: 100%; padding: 1rem; font-size: 1rem; font-weight: 500; background: linear-gradient(135deg, var(--forest) 0%, var(--forest-2) 100%); color: #fff; border: none; border-radius: var(--r); cursor: pointer; transition: all var(--t); margin-top: .5rem; letter-spacing: .01em; }
+.btn-cta:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(30,92,58,.45); }
+.btn-cta:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   TOPBAR
+═══════════════════════════════════════════════════════════════════════════ */
+.topbar { background: rgba(246,243,236,.97); border-bottom: 1px solid var(--paper-3); backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 200; box-shadow: var(--sh-xs); }
+.topbar-inner { max-width: 1300px; margin: 0 auto; padding: 1rem 2rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.topbar-logo { display: flex; align-items: center; gap: .55rem; font-family: 'Playfair Display', serif; font-size: 1.35rem; color: var(--forest); text-decoration: none; }
+.topbar-logo-badge { font-family: 'Inter', sans-serif; font-size: .68rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-4); background: var(--paper-2); border: 1px solid var(--paper-3); border-radius: 4px; padding: .15rem .5rem; margin-left: .2rem; }
+.topbar-right { display: flex; align-items: center; gap: .85rem; }
+.topbar-user { font-size: .85rem; color: var(--ink-3); background: var(--paper-2); border: 1px solid var(--paper-3); border-radius: 20px; padding: .3rem .9rem; display: flex; align-items: center; gap: .35rem; }
+.btn-signout { padding: .45rem 1.1rem; background: transparent; border: 1.5px solid var(--paper-3); border-radius: 8px; font-size: .82rem; font-weight: 500; color: var(--ink-3); cursor: pointer; transition: var(--t); }
+.btn-signout:hover { border-color: var(--red); color: var(--red); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   DASHBOARD SHELL
+═══════════════════════════════════════════════════════════════════════════ */
+.dash-body { max-width: 1300px; margin: 0 auto; padding: 2.5rem 2rem 4rem; }
+.sec-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-bottom: 1.75rem; }
+.sec-title { font-family: 'Playfair Display', serif; font-size: 1.75rem; color: var(--ink); }
+.sec-pill { font-size: .78rem; font-weight: 500; background: var(--paper-2); border: 1px solid var(--paper-3); border-radius: 20px; padding: .25rem .85rem; color: var(--ink-3); }
+
+/* ─── User report cards ───────────────────────────────────────────────────── */
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1.25rem; margin-bottom: 3rem; }
+.rcard { background: #fff; border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--paper-3); box-shadow: var(--sh-xs); transition: all .3s var(--ease); }
+.rcard:hover { transform: translateY(-4px); box-shadow: var(--sh-md); }
+.rcard-thumb { position: relative; height: 200px; overflow: hidden; background: var(--paper-2); }
+.rcard-img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s ease; }
+.rcard:hover .rcard-img { transform: scale(1.05); }
+.rcard-body { padding: 1.1rem 1.3rem 1.3rem; }
+.rcard-city { font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; color: var(--forest); margin-bottom: .3rem; }
+.rcard-loc { font-size: .9rem; color: var(--ink-2); line-height: 1.45; margin-bottom: .6rem; }
+.rcard-meta { display: flex; align-items: center; gap: .3rem; font-size: .78rem; color: var(--ink-4); }
+.rcard-gps { font-size: .72rem; color: var(--ink-4); margin-top: .3rem; display: flex; align-items: center; gap: .25rem; }
+
+.cleared-proof { margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--paper-3); }
+.cleared-lbl { font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--forest); margin-bottom: .5rem; display: flex; align-items: center; gap: .35rem; }
+.cleared-lbl::before { content: ''; display: inline-block; width: 8px; height: 8px; background: var(--moss); border-radius: 50%; }
+.cleared-proof-img { width: 100%; height: 130px; object-fit: cover; border-radius: 8px; }
+
+/* Status badges */
+.badge { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .8rem; border-radius: 20px; font-size: .73rem; font-weight: 600; letter-spacing: .03em; backdrop-filter: blur(8px); }
+.badge-pending  { background: rgba(212,136,42,.85); color: #3a1e00; }
+.badge-cleared  { background: rgba(30,92,58,.85);   color: #fff; }
+.rcard-thumb .badge, .acard-thumb .badge { position: absolute; top: .75rem; right: .75rem; }
+
+/* ─── Location capture widget ─────────────────────────────────────────────── */
+.loc-capture {
+  background: var(--sage-light);
+  border: 1.5px solid #9eceb4;
+  border-radius: var(--r);
+  padding: 1rem 1.1rem;
+  margin-bottom: 1rem;
+}
+.loc-capture-row { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
+.loc-status { font-size: .82rem; color: var(--ink-3); flex: 1; min-width: 140px; display: flex; align-items: center; gap: .4rem; }
+.loc-status.ok { color: #1a4a2e; font-weight: 500; }
+.loc-status.err { color: var(--red); }
+.loc-coords { font-size: .72rem; color: var(--ink-4); margin-top: .4rem; font-family: monospace; letter-spacing: .02em; }
+
+/* ─── Empty state ─────────────────────────────────────────────────────────── */
+.empty { text-align: center; padding: 4.5rem 2rem; color: var(--ink-4); }
+.empty-icon { font-size: 3.5rem; margin-bottom: 1.25rem; opacity: .6; }
+.empty h3 { font-family: 'Playfair Display', serif; color: var(--ink-2); margin-bottom: .5rem; }
+.empty p { font-size: .9rem; line-height: 1.6; }
+
+/* ─── CTA banner ──────────────────────────────────────────────────────────── */
+.cta-band { background: var(--ink); border-radius: var(--r-xl); padding: 2.75rem 3rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1.5rem; position: relative; overflow: hidden; }
+.cta-band::before { content: ''; position: absolute; right: -40px; top: -40px; width: 220px; height: 220px; background: radial-gradient(circle, rgba(30,92,58,.5) 0%, transparent 70%); pointer-events: none; }
+.cta-band-text h2 { font-family: 'Playfair Display', serif; color: var(--paper); font-size: 1.6rem; margin-bottom: .35rem; }
+.cta-band-text p { color: rgba(246,243,236,.45); font-size: .9rem; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   MODAL
+═══════════════════════════════════════════════════════════════════════════ */
+.overlay { position: fixed; inset: 0; background: rgba(12,26,14,.72); backdrop-filter: blur(8px); z-index: 400; display: none; align-items: center; justify-content: center; padding: 1.5rem; }
+.overlay.open { display: flex; animation: fIn .2s ease; }
+@keyframes fIn { from { opacity: 0; } to { opacity: 1; } }
+.modal { background: var(--paper); border-radius: var(--r-xl); width: 100%; max-width: 520px; max-height: 93vh; overflow-y: auto; box-shadow: var(--sh-xl); animation: sUp .25s var(--ease); }
+@keyframes sUp { from { opacity:0; transform:translateY(22px); } to { opacity:1; transform:translateY(0); } }
+.modal-hd { position: sticky; top: 0; background: var(--paper); border-bottom: 1px solid var(--paper-3); padding: 1.4rem 1.75rem; display: flex; align-items: center; justify-content: space-between; z-index: 1; }
+.modal-title { font-family: 'Playfair Display', serif; font-size: 1.3rem; color: var(--ink); }
+.modal-close { width: 32px; height: 32px; background: var(--paper-2); border: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 1rem; transition: background var(--t); color: var(--ink-3); }
+.modal-close:hover { background: var(--paper-3); color: var(--ink); }
+.modal-bd { padding: 1.75rem; }
+
+/* Route modal is wider */
+.modal.modal-route { max-width: 780px; }
+
+.field { margin-bottom: 1.25rem; }
+.field > label { display: block; font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-3); margin-bottom: .45rem; }
+.field input, .field textarea, .field select { width: 100%; background: #fff; border: 1.5px solid var(--paper-3); border-radius: var(--r); padding: .8rem 1rem; font-size: .95rem; color: var(--ink); transition: border-color var(--t); }
+.field input:focus, .field textarea:focus, .field select:focus { outline: none; border-color: var(--forest-2); }
+.field textarea { resize: vertical; min-height: 90px; }
+
+.drop-zone { border: 2px dashed var(--paper-3); border-radius: var(--r); padding: 2rem; text-align: center; cursor: pointer; transition: all var(--t); background: #fff; }
+.drop-zone:hover, .drop-zone.drag { border-color: var(--forest-2); background: var(--sage-light); }
+.drop-icon { font-size: 2rem; margin-bottom: .6rem; }
+.drop-text { font-size: .88rem; color: var(--ink-3); }
+.drop-text strong { color: var(--forest); }
+.drop-preview { margin-top: .75rem; display: none; width: 100%; max-height: 180px; object-fit: cover; border-radius: 8px; border: 1px solid var(--paper-3); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   MAP & ROUTE
+═══════════════════════════════════════════════════════════════════════════ */
+#route-map {
+  width: 100%;
+  height: 420px;
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  border: 1px solid var(--paper-3);
+  background: var(--paper-2);
+  margin-bottom: 1rem;
+}
+
+.route-info-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: .75rem;
+  margin-bottom: 1.25rem;
+}
+.route-stat {
+  background: #fff;
+  border: 1px solid var(--paper-3);
+  border-radius: var(--r);
+  padding: .9rem 1rem;
+  text-align: center;
+}
+.route-stat-val { font-family: 'Playfair Display', serif; font-size: 1.5rem; color: var(--forest); }
+.route-stat-lbl { font-size: .72rem; color: var(--ink-4); font-weight: 500; text-transform: uppercase; letter-spacing: .07em; margin-top: .1rem; }
+
+.route-steps {
+  background: #fff;
+  border: 1px solid var(--paper-3);
+  border-radius: var(--r);
+  max-height: 220px;
+  overflow-y: auto;
+  margin-bottom: 1rem;
+}
+.route-step {
+  display: flex; align-items: flex-start; gap: .75rem;
+  padding: .75rem 1rem;
+  border-bottom: 1px solid var(--paper-2);
+  font-size: .85rem; color: var(--ink-2); line-height: 1.45;
+}
+.route-step:last-child { border-bottom: none; }
+.route-step-num { min-width: 22px; height: 22px; background: var(--forest); color: #fff; border-radius: 50%; font-size: .7rem; font-weight: 600; display: flex; align-items: center; justify-content: center; margin-top: .15rem; flex-shrink: 0; }
+
+.route-loading { text-align: center; padding: 3rem 1rem; color: var(--ink-4); }
+.route-err { background: var(--red-light); border: 1px solid #f0b0aa; border-radius: var(--r); padding: 1rem; font-size: .88rem; color: #6a1c18; margin-bottom: 1rem; }
+.route-warn { background: var(--amber-light); border: 1px solid #e8c37a; border-radius: var(--r); padding: .75rem 1rem; font-size: .83rem; color: #5a3000; margin-bottom: 1rem; line-height: 1.5; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ADMIN SPECIFICS
+═══════════════════════════════════════════════════════════════════════════ */
+.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+.stat-tile { background: #fff; border: 1px solid var(--paper-3); border-radius: var(--r-lg); padding: 1.4rem 1.6rem; position: relative; overflow: hidden; }
+.stat-tile::after { content: ''; position: absolute; bottom: -20px; right: -20px; width: 80px; height: 80px; border-radius: 50%; opacity: .07; }
+.stat-tile.t-all::after   { background: var(--ink); }
+.stat-tile.t-pend::after  { background: var(--amber); }
+.stat-tile.t-clear::after { background: var(--forest); }
+.stat-num { font-family: 'Playfair Display', serif; font-size: 2.6rem; line-height: 1; color: var(--ink); margin-bottom: .3rem; }
+.stat-tile.t-pend  .stat-num { color: var(--amber); }
+.stat-tile.t-clear .stat-num { color: var(--forest); }
+.stat-lbl { font-size: .8rem; color: var(--ink-4); font-weight: 500; }
+
+.toolbar { background: #fff; border: 1px solid var(--paper-3); border-radius: var(--r-lg); padding: 1.25rem 1.5rem; display: flex; align-items: flex-end; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem; box-shadow: var(--sh-xs); }
+.ftg { display: flex; flex-direction: column; gap: .4rem; }
+.ftg label { font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-4); }
+.ftg select, .ftg input { background: var(--paper); border: 1.5px solid var(--paper-3); border-radius: 8px; padding: .55rem .9rem; font-size: .88rem; color: var(--ink); cursor: pointer; min-width: 150px; transition: border-color var(--t); }
+.ftg select:focus, .ftg input:focus { outline: none; border-color: var(--forest-2); }
+.ftg input { min-width: 200px; cursor: text; }
+.ftg input::placeholder { color: var(--ink-4); }
+
+.admin-list { display: flex; flex-direction: column; gap: 1.1rem; }
+.acard { background: #fff; border: 1px solid var(--paper-3); border-radius: var(--r-lg); display: grid; grid-template-columns: 200px 1fr; overflow: hidden; box-shadow: var(--sh-xs); transition: all .25s var(--ease); }
+.acard:hover { box-shadow: var(--sh-md); border-color: var(--paper-4); }
+.acard-thumb { position: relative; overflow: hidden; }
+.acard-img { width: 100%; height: 100%; object-fit: cover; min-height: 170px; transition: transform .5s ease; }
+.acard:hover .acard-img { transform: scale(1.04); }
+.acard-body { padding: 1.3rem 1.5rem; display: flex; flex-direction: column; gap: .3rem; }
+.acard-top { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; flex-wrap: wrap; }
+.acard-city { font-family: 'Playfair Display', serif; font-size: 1.35rem; color: var(--ink); }
+.acard-date { font-size: .75rem; color: var(--ink-4); margin-top: .2rem; }
+.acard-loc { font-size: .88rem; color: var(--ink-2); line-height: 1.5; }
+.acard-ph  { font-size: .82rem; color: var(--ink-4); display: flex; align-items: center; gap: .3rem; }
+.acard-gps { font-size: .78rem; color: var(--blue); display: flex; align-items: center; gap: .3rem; font-weight: 500; }
+
+.ba-strip { margin-top: .75rem; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; border-radius: 8px; overflow: hidden; }
+.ba-col { display: flex; flex-direction: column; }
+.ba-lbl { font-size: .65rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; padding: .3rem .5rem; color: var(--ink-4); background: var(--paper-2); }
+.ba-img { width: 100%; height: 80px; object-fit: cover; }
+
+.acard-foot { margin-top: auto; padding-top: .85rem; display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; }
+.cleared-note { font-size: .82rem; color: var(--moss); display: flex; align-items: center; gap: .35rem; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ALERTS / SPINNER
+═══════════════════════════════════════════════════════════════════════════ */
+.alert { padding: .8rem 1rem; border-radius: 8px; font-size: .88rem; margin-bottom: 1rem; display: none; }
+.alert.on { display: block; animation: fIn .2s ease; }
+.alert-ok  { background: var(--sage-light); color: #1a4a2e; border: 1px solid #9eceb4; }
+.alert-err { background: var(--red-light);  color: #6a1c18; border: 1px solid #f0b0aa; }
+
+.spin-wrap { text-align: center; padding: 4rem; color: var(--ink-4); }
+.spin { display: inline-block; width: 34px; height: 34px; border: 2.5px solid var(--paper-3); border-top-color: var(--forest); border-radius: 50%; animation: rot .75s linear infinite; margin-bottom: .75rem; }
+@keyframes rot { to { transform: rotate(360deg); } }
+.spin-wrap p { font-size: .85rem; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 720px) {
+  .role-grid { flex-direction: column; align-items: center; }
+  .role-card { width: 100%; max-width: 340px; padding: 2.25rem 2rem; }
+  .acard { grid-template-columns: 1fr; }
+  .acard-thumb { height: 190px; }
+  .topbar-inner { padding: .8rem 1rem; }
+  .dash-body { padding: 1.5rem 1rem 3rem; }
+  .toolbar { flex-direction: column; }
+  .ftg select, .ftg input { min-width: 100%; }
+  .cta-band { flex-direction: column; padding: 2rem; }
+  .auth-card { padding: 2.25rem 1.75rem; }
+  .route-info-bar { grid-template-columns: 1fr 1fr; }
+  #route-map { height: 280px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════ LANDING ═════════════════════════ -->
+<div id="pg-landing" class="pg on">
+  <div class="land-eyebrow">Clean City Initiative</div>
+  <h1 class="land-title">Waste<em>Finder</em></h1>
+  <p class="land-sub">Report · Track · Resolve</p>
+  <div class="role-grid">
+    <div class="role-card" onclick="nav('pg-user-auth')">
+      <div class="role-icon">🧑‍🤝‍🧑</div>
+      <div class="role-name">I'm a Citizen</div>
+      <div class="role-desc">Report waste, upload photos, and track your submissions in real time.</div>
+      <div class="role-arrow">→</div>
+    </div>
+    <div class="role-card" onclick="nav('pg-admin-auth')">
+      <div class="role-icon">🏛️</div>
+      <div class="role-name">I'm an Admin</div>
+      <div class="role-desc">Review all reports, apply filters, and navigate to waste locations.</div>
+      <div class="role-arrow">→</div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════ USER AUTH ═══════════════════════ -->
+<div id="pg-user-auth" class="pg">
+  <div class="auth-card">
+    <span class="auth-back" onclick="nav('pg-landing')">← Back</span>
+    <div class="auth-badge">🧑‍🤝‍🧑 Citizen Portal</div>
+    <h2 class="auth-h">Welcome back</h2>
+    <p class="auth-sub">Enter your phone number to view your past reports and submit new ones.</p>
+    <div id="ua-alert" class="alert"></div>
+    <div class="auth-field">
+      <label class="auth-lbl">Phone Number</label>
+      <input class="auth-inp" type="tel" id="ua-phone" placeholder="10-digit mobile number" maxlength="14" onkeydown="if(event.key==='Enter') doUserLogin()">
+    </div>
+    <button class="btn-cta" id="ua-btn" onclick="doUserLogin()">Continue →</button>
+  </div>
+</div>
+
+<!-- ════════════════════════ ADMIN AUTH ══════════════════════ -->
+<div id="pg-admin-auth" class="pg">
+  <div class="auth-card">
+    <span class="auth-back" onclick="nav('pg-landing')">← Back</span>
+    <div class="auth-badge">🏛️ Admin Access</div>
+    <h2 class="auth-h">Sign in</h2>
+    <p class="auth-sub">Enter the administrator password to access the control panel.</p>
+    <div id="aa-alert" class="alert"></div>
+    <div class="auth-field">
+      <label class="auth-lbl">Password</label>
+      <input class="auth-inp" type="password" id="aa-pw" placeholder="••••••••" onkeydown="if(event.key==='Enter') doAdminLogin()">
+    </div>
+    <button class="btn-cta" id="aa-btn" onclick="doAdminLogin()">Sign In →</button>
+  </div>
+</div>
+
+<!-- ════════════════════════ USER DASHBOARD ══════════════════ -->
+<div id="pg-user-dash" class="pg">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-logo">♻️ WasteFinder <span class="topbar-logo-badge">Citizen</span></div>
+      <div class="topbar-right">
+        <span class="topbar-user" id="u-label">📞</span>
+        <button class="btn-signout" onclick="doLogout()">Sign Out</button>
+      </div>
+    </div>
+  </header>
+  <div class="dash-body">
+    <div class="sec-header">
+      <h2 class="sec-title">Your Reports</h2>
+      <span class="sec-pill" id="u-count">0 reports</span>
+    </div>
+    <div id="u-reports">
+      <div class="spin-wrap"><div class="spin"></div><p>Loading your reports…</p></div>
+    </div>
+    <div class="cta-band">
+      <div class="cta-band-text">
+        <h2>Spotted waste nearby?</h2>
+        <p>Help keep your city clean — it takes under a minute to report.</p>
+      </div>
+      <button class="btn btn-amber btn-lg" onclick="openOverlay('ov-report')">＋ Report New Waste</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════ ADMIN DASHBOARD ═════════════════ -->
+<div id="pg-admin-dash" class="pg">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-logo">♻️ WasteFinder <span class="topbar-logo-badge">Admin</span></div>
+      <div class="topbar-right">
+        <span class="topbar-user">🏛️ Administrator</span>
+        <button class="btn-signout" onclick="doLogout()">Sign Out</button>
+      </div>
+    </div>
+  </header>
+  <div class="dash-body">
+    <div class="stat-row">
+      <div class="stat-tile t-all"><div class="stat-num" id="s-total">—</div><div class="stat-lbl">Total Reports</div></div>
+      <div class="stat-tile t-pend"><div class="stat-num" id="s-pend">—</div><div class="stat-lbl">Pending</div></div>
+      <div class="stat-tile t-clear"><div class="stat-num" id="s-done">—</div><div class="stat-lbl">Cleared</div></div>
+    </div>
+    <div class="toolbar">
+      <div class="ftg">
+        <label>Status</label>
+        <select id="f-status" onchange="applyF()">
+          <option value="">All Statuses</option>
+          <option value="pending">Pending</option>
+          <option value="completed">Cleared</option>
+        </select>
+      </div>
+      <div class="ftg">
+        <label>City / Town</label>
+        <select id="f-city" onchange="applyF()">
+          <option value="">All Cities</option>
+        </select>
+      </div>
+      <div class="ftg" style="flex:1;">
+        <label>Search Location</label>
+        <input type="text" id="f-search" placeholder="Type to search…" oninput="applyF()">
+      </div>
+      <button class="btn btn-ghost" onclick="resetF()">Reset</button>
+    </div>
+    <div id="a-alert" class="alert"></div>
+    <div class="sec-header">
+      <h2 class="sec-title">All Reports</h2>
+      <span class="sec-pill" id="a-count">0 reports</span>
+    </div>
+    <div id="a-list">
+      <div class="spin-wrap"><div class="spin"></div><p>Loading reports…</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════ MODAL: REPORT ═══════════════════ -->
+<div class="overlay" id="ov-report">
+  <div class="modal">
+    <div class="modal-hd">
+      <span class="modal-title">Report Waste Occurrence</span>
+      <button class="modal-close" onclick="closeOverlay('ov-report')">✕</button>
+    </div>
+    <div class="modal-bd">
+      <div id="rm-alert" class="alert"></div>
+
+      <!-- Location capture -->
+      <div class="field">
+        <label>📍 GPS Location</label>
+        <div class="loc-capture">
+          <div class="loc-capture-row">
+            <span class="loc-status" id="rm-loc-status">📍 Location not captured</span>
+            <button class="btn btn-forest" id="rm-gps-btn" onclick="captureLocation()">📡 Get My Location</button>
+          </div>
+          <div class="loc-coords" id="rm-coords" style="display:none;"></div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Waste Photo *</label>
+        <div class="drop-zone" id="rm-zone"
+          onclick="document.getElementById('rm-file').click()"
+          ondragover="onDragOver(event,'rm-zone')"
+          ondragleave="onDragLeave('rm-zone')"
+          ondrop="onDrop(event,'rm-file','rm-zone','rm-prev')">
+          <div class="drop-icon">📸</div>
+          <div class="drop-text"><strong>Click to upload</strong> or drag & drop<br><small style="color:var(--ink-4)">JPG, PNG, WEBP · max 32 MB</small></div>
+        </div>
+        <input type="file" id="rm-file" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none" onchange="previewImg(this,'rm-prev','rm-zone')">
+        <img id="rm-prev" class="drop-preview" alt="preview">
+      </div>
+      <div class="field">
+        <label>Location Description *</label>
+        <textarea id="rm-loc" placeholder="e.g., Behind the main market gate, near the post office…"></textarea>
+      </div>
+      <div class="field">
+        <label>City / Town *</label>
+        <input type="text" id="rm-city" placeholder="e.g., Dehradun">
+      </div>
+      <button class="btn btn-forest btn-full btn-lg" id="rm-btn" onclick="submitReport()">Submit Report</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════ MODAL: MARK CLEARED ═════════════ -->
+<div class="overlay" id="ov-clear">
+  <div class="modal">
+    <div class="modal-hd">
+      <span class="modal-title">Mark Location as Cleared</span>
+      <button class="modal-close" onclick="closeOverlay('ov-clear')">✕</button>
+    </div>
+    <div class="modal-bd">
+      <div id="cm-alert" class="alert"></div>
+      <p style="font-size:.88rem;color:var(--ink-3);margin-bottom:1.25rem;line-height:1.6;">Upload a <strong style="color:var(--ink)">proof photo</strong> of the cleaned location.</p>
+      <div class="field">
+        <label>Cleared Location Photo *</label>
+        <div class="drop-zone" id="cm-zone"
+          onclick="document.getElementById('cm-file').click()"
+          ondragover="onDragOver(event,'cm-zone')"
+          ondragleave="onDragLeave('cm-zone')"
+          ondrop="onDrop(event,'cm-file','cm-zone','cm-prev')">
+          <div class="drop-icon">✅</div>
+          <div class="drop-text"><strong>Click to upload</strong> or drag & drop<br><small style="color:var(--ink-4)">Photo showing the cleaned area</small></div>
+        </div>
+        <input type="file" id="cm-file" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none" onchange="previewImg(this,'cm-prev','cm-zone')">
+        <img id="cm-prev" class="drop-preview" alt="preview">
+      </div>
+      <input type="hidden" id="cm-id">
+      <button class="btn btn-forest btn-full btn-lg" id="cm-btn" onclick="submitClear()">Confirm Cleared</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════ MODAL: ROUTE ════════════════════ -->
+<div class="overlay" id="ov-route">
+  <div class="modal modal-route">
+    <div class="modal-hd">
+      <span class="modal-title">🗺️ Shortest Route to Waste Site</span>
+      <button class="modal-close" onclick="closeOverlay('ov-route')">✕</button>
+    </div>
+    <div class="modal-bd">
+      <div id="route-content">
+        <div class="route-loading">
+          <div class="spin"></div>
+          <p>Calculating shortest path…</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+/* ──────────────────────────────────────────────
+   CONFIG
+────────────────────────────────────────────── */
+const API    = 'http://localhost:3000';
+const IMGBB  = 'https://api.imgbb.com/1/upload';
+const IMGKEY = 'cfe563199493743d959ad04a015fc702';
+
+// OpenRouteService free API key (public demo key — works for low traffic)
+// For production: register at openrouteservice.org for your own free key
+const ORS_KEY = '5b3ce3597851110001cf6248a3e9c9c5b1b14f0dbf4d9d3a3e4a2b3c';
+
+/* ──────────────────────────────────────────────
+   STATE
+────────────────────────────────────────────── */
+let userPhone      = null;
+let adminReports   = [];
+let capturedLat    = null;
+let capturedLng    = null;
+let routeMapInst   = null;   // Leaflet map instance in route modal
+
+/* ──────────────────────────────────────────────
+   NAVIGATION
+────────────────────────────────────────────── */
+function nav(id) {
+  document.querySelectorAll('.pg').forEach(p => p.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+  window.scrollTo(0, 0);
+}
+
+function doLogout() {
+  userPhone    = null;
+  adminReports = [];
+  capturedLat  = null;
+  capturedLng  = null;
+  nav('pg-landing');
+}
+
+/* ──────────────────────────────────────────────
+   USER LOGIN
+────────────────────────────────────────────── */
+async function doUserLogin() {
+  const raw   = document.getElementById('ua-phone').value.trim();
+  const phone = raw.replace(/\D/g, '');
+  if (!/^\d{10}$/.test(phone)) {
+    showAlert('ua-alert', '❌ Please enter a valid 10-digit phone number.', 'err');
+    return;
+  }
+  const btn = document.getElementById('ua-btn');
+  btn.disabled = true; btn.textContent = 'Loading…';
+  userPhone = phone;
+  document.getElementById('u-label').innerHTML = '📞 ' + fmtPhone(phone);
+  nav('pg-user-dash');
+  await loadUserReports();
+  btn.disabled = false; btn.textContent = 'Continue →';
+}
+
+/* ──────────────────────────────────────────────
+   ADMIN LOGIN
+────────────────────────────────────────────── */
+async function doAdminLogin() {
+  const pw  = document.getElementById('aa-pw').value.trim();
+  if (!pw) { showAlert('aa-alert', '❌ Password required.', 'err'); return; }
+  const btn = document.getElementById('aa-btn');
+  btn.disabled = true; btn.textContent = 'Verifying…';
+  try {
+    const r = await fetch(`${API}/api/auth/admin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pw })
+    });
+    const d = await r.json();
+    if (d.success) {
+      nav('pg-admin-dash');
+      await loadAdminReports();
+    } else {
+      showAlert('aa-alert', '❌ Incorrect password.', 'err');
+    }
+  } catch (err) {
+    showAlert('aa-alert', '❌ Server error. Make sure the backend is running.', 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Sign In →';
+  }
+}
+
+/* ──────────────────────────────────────────────
+   GPS CAPTURE (citizen)
+────────────────────────────────────────────── */
+function captureLocation() {
+  const statusEl = document.getElementById('rm-loc-status');
+  const coordsEl = document.getElementById('rm-coords');
+  const btn      = document.getElementById('rm-gps-btn');
+
+  if (!navigator.geolocation) {
+    statusEl.className = 'loc-status err';
+    statusEl.textContent = '❌ Geolocation not supported by your browser.';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = '⏳ Locating…';
+  statusEl.className = 'loc-status';
+  statusEl.textContent = '📡 Getting your location…';
+
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      capturedLat = pos.coords.latitude.toFixed(6);
+      capturedLng = pos.coords.longitude.toFixed(6);
+      statusEl.className = 'loc-status ok';
+      statusEl.textContent = '✅ Location captured!';
+      coordsEl.style.display = 'block';
+      coordsEl.textContent = `Lat: ${capturedLat}, Lng: ${capturedLng} (±${Math.round(pos.coords.accuracy)}m accuracy)`;
+      btn.textContent = '🔄 Refresh';
+      btn.disabled = false;
+    },
+    err => {
+      capturedLat = null; capturedLng = null;
+      statusEl.className = 'loc-status err';
+      const msgs = {
+        1: '❌ Permission denied. Please allow location access.',
+        2: '❌ Position unavailable. Try again.',
+        3: '❌ Timed out. Please try again.'
+      };
+      statusEl.textContent = msgs[err.code] || '❌ Could not get location.';
+      btn.textContent = '📡 Try Again';
+      btn.disabled = false;
+      coordsEl.style.display = 'none';
+    },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+  );
+}
+
+/* ──────────────────────────────────────────────
+   USER DASHBOARD
+────────────────────────────────────────────── */
+async function loadUserReports() {
+  const c = document.getElementById('u-reports');
+  c.innerHTML = '<div class="spin-wrap"><div class="spin"></div><p>Loading your reports…</p></div>';
+  try {
+    const response = await fetch(`${API}/api/waste/user/${userPhone}`);
+    if (!response.ok) throw new Error('Failed to fetch');
+    const d = await response.json();
+    const rows = d.data || [];
+    document.getElementById('u-count').innerHTML = rows.length + ' report' + (rows.length !== 1 ? 's' : '');
+    if (!rows.length) {
+      c.innerHTML = `<div class="empty">
+        <div class="empty-icon">📭</div>
+        <h3>No reports yet</h3>
+        <p>You haven't submitted any waste reports.<br>Use the button below to get started.</p>
+      </div>`;
+      return;
+    }
+    c.innerHTML = '<div class="card-grid">' + rows.map(userCard).join('') + '</div>';
+  } catch (err) {
+    c.innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><h3>Could not load</h3><p>Make sure the backend server is running on port 3000.</p></div>';
+  }
+}
+
+function userCard(r) {
+  const done = r.status === 'completed';
+  const gpsHtml = (r.latitude && r.longitude)
+    ? `<div class="rcard-gps">📍 ${parseFloat(r.latitude).toFixed(4)}, ${parseFloat(r.longitude).toFixed(4)}</div>`
+    : `<div class="rcard-gps" style="color:var(--ink-4);opacity:.6">📍 No GPS data</div>`;
+  const proof = done && r.cleared_image_url ? `
+    <div class="cleared-proof">
+      <div class="cleared-lbl">Proof of Cleanup</div>
+      <img src="${r.cleared_image_url}" class="cleared-proof-img" alt="Cleared" onerror="this.style.display='none'">
+    </div>` : '';
+  return `
+  <div class="rcard">
+    <div class="rcard-thumb">
+      <img src="${r.image_url}" class="rcard-img" alt="Waste" onerror="this.src='https://placehold.co/400x200/dedad0/4d6550?text=No+Image'">
+      <span class="badge ${done ? 'badge-cleared' : 'badge-pending'}">${done ? '✅ Cleared' : '⏳ Pending'}</span>
+    </div>
+    <div class="rcard-body">
+      <div class="rcard-city">${esc(r.city)}</div>
+      <div class="rcard-loc">${esc(r.location)}</div>
+      <div class="rcard-meta">📅 ${fmtDate(r.created_at)}</div>
+      ${gpsHtml}
+      ${proof}
+    </div>
+  </div>`;
+}
+
+/* ──────────────────────────────────────────────
+   SUBMIT REPORT (with GPS)
+────────────────────────────────────────────── */
+async function submitReport() {
+  const file = document.getElementById('rm-file').files[0];
+  const loc  = document.getElementById('rm-loc').value.trim();
+  const city = document.getElementById('rm-city').value.trim();
+
+  if (!file) { showAlert('rm-alert', '❌ Please select a photo.', 'err'); return; }
+  if (!loc)  { showAlert('rm-alert', '❌ Please describe the location.', 'err'); return; }
+  if (!city) { showAlert('rm-alert', '❌ Please enter the city/town.', 'err'); return; }
+  if (file.size > 32 * 1024 * 1024) { showAlert('rm-alert', '❌ File too large! Maximum size is 32MB.', 'err'); return; }
+
+  const btn = document.getElementById('rm-btn');
+  btn.disabled = true; btn.textContent = '📤 Uploading image…';
+
+  try {
+    const fd = new FormData();
+    fd.append('key', IMGKEY);
+    fd.append('image', file);
+    fd.append('name', `waste_${Date.now()}`);
+    const uploadResponse = await fetch(IMGBB, { method: 'POST', body: fd });
+    const uploadResult = await uploadResponse.json();
+    if (!uploadResult.success) throw new Error(uploadResult.error?.message || 'Image upload failed');
+
+    btn.textContent = '💾 Saving…';
+
+    const payload = {
+      image_id:  uploadResult.data.id,
+      image_url: uploadResult.data.url,
+      location:  loc,
+      city:      city,
+      phone:     userPhone,
+      status:    'pending',
+      latitude:  capturedLat  || null,
+      longitude: capturedLng  || null
+    };
+
+    const saveResponse = await fetch(`${API}/api/waste`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!saveResponse.ok) throw new Error('Server responded with ' + saveResponse.status);
+    const saveResult = await saveResponse.json();
+    if (!saveResult.success) throw new Error(saveResult.message || 'Save failed');
+
+    closeOverlay('ov-report');
+    resetReportModal();
+    await loadUserReports();
+  } catch (e) {
+    showAlert('rm-alert', '❌ ' + (e.message || 'Submission failed.'), 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Submit Report';
+  }
+}
+
+function resetReportModal() {
+  document.getElementById('rm-loc').value  = '';
+  document.getElementById('rm-city').value = '';
+  document.getElementById('rm-file').value = '';
+  capturedLat = null; capturedLng = null;
+  const prev = document.getElementById('rm-prev');
+  if (prev) { prev.style.display = 'none'; prev.src = ''; }
+  const zone = document.getElementById('rm-zone');
+  zone.innerHTML = '<div class="drop-icon">📸</div><div class="drop-text"><strong>Click to upload</strong> or drag & drop<br><small style="color:var(--ink-4)">JPG, PNG, WEBP · max 32 MB</small></div>';
+  document.getElementById('rm-loc-status').className = 'loc-status';
+  document.getElementById('rm-loc-status').textContent = '📍 Location not captured';
+  document.getElementById('rm-coords').style.display = 'none';
+  document.getElementById('rm-gps-btn').textContent = '📡 Get My Location';
+  document.getElementById('rm-gps-btn').disabled = false;
+}
+
+/* ──────────────────────────────────────────────
+   ADMIN DASHBOARD
+────────────────────────────────────────────── */
+async function loadAdminReports() {
+  const container = document.getElementById('a-list');
+  container.innerHTML = '<div class="spin-wrap"><div class="spin"></div><p>Loading reports…</p></div>';
+  try {
+    const [wasteRes, citiesRes] = await Promise.all([
+      fetch(`${API}/api/waste`),
+      fetch(`${API}/api/cities`)
+    ]);
+    if (!wasteRes.ok) throw new Error('Failed to fetch wastes');
+    const wasteData  = await wasteRes.json();
+    const citiesData = await citiesRes.json();
+    adminReports = wasteData.data || [];
+    buildCityFilter(citiesData.data || []);
+    renderAdmin(adminReports);
+  } catch (err) {
+    container.innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><h3>Failed to load</h3><p>Make sure the backend server is running on port 3000.</p></div>';
+  }
+}
+
+function buildCityFilter(cities) {
+  const sel = document.getElementById('f-city');
+  sel.innerHTML = '<option value="">All Cities</option>' + cities.map(c => `<option>${esc(c)}</option>`).join('');
+}
+
+function applyF() {
+  const st = document.getElementById('f-status').value;
+  const ct = document.getElementById('f-city').value.toLowerCase();
+  const sq = document.getElementById('f-search').value.toLowerCase();
+  const filtered = adminReports.filter(r => {
+    if (st && r.status !== st) return false;
+    if (ct && r.city.toLowerCase() !== ct) return false;
+    if (sq && !r.location.toLowerCase().includes(sq) && !r.city.toLowerCase().includes(sq)) return false;
+    return true;
+  });
+  renderAdmin(filtered);
+}
+
+function resetF() {
+  document.getElementById('f-status').value = '';
+  document.getElementById('f-city').value   = '';
+  document.getElementById('f-search').value = '';
+  renderAdmin(adminReports);
+}
+
+function renderAdmin(rows) {
+  document.getElementById('s-total').innerHTML = adminReports.length;
+  document.getElementById('s-pend').innerHTML  = adminReports.filter(r => r.status === 'pending').length;
+  document.getElementById('s-done').innerHTML  = adminReports.filter(r => r.status === 'completed').length;
+  document.getElementById('a-count').innerHTML = rows.length + ' report' + (rows.length !== 1 ? 's' : '');
+
+  const c = document.getElementById('a-list');
+  if (!rows.length) {
+    c.innerHTML = '<div class="empty"><div class="empty-icon">🔍</div><h3>No results</h3><p>Try adjusting or resetting the filters.</p></div>';
+    return;
+  }
+  c.innerHTML = '<div class="admin-list">' + rows.map(adminCard).join('') + '</div>';
+}
+
+function adminCard(r) {
+  const done = r.status === 'completed';
+  const hasGPS = r.latitude && r.longitude;
+
+  const strip = done && r.cleared_image_url ? `
+    <div class="ba-strip">
+      <div class="ba-col"><div class="ba-lbl">Before</div><img src="${r.image_url}" class="ba-img" alt="before" onerror="this.style.display='none'"></div>
+      <div class="ba-col"><div class="ba-lbl">After</div><img src="${r.cleared_image_url}" class="ba-img" alt="after" onerror="this.style.display='none'"></div>
+    </div>` : '';
+
+  const gpsTag = hasGPS
+    ? `<div class="acard-gps">📍 ${parseFloat(r.latitude).toFixed(4)}, ${parseFloat(r.longitude).toFixed(4)}</div>`
+    : `<div class="acard-ph" style="opacity:.5">📍 No GPS</div>`;
+
+  const routeBtn = hasGPS
+    ? `<button class="btn btn-blue" onclick="openRoute(${r.id}, ${r.latitude}, ${r.longitude}, '${esc(r.city)}', '${esc(r.location).replace(/'/g,"\\'")}')">🗺️ Shortest Path</button>`
+    : `<button class="btn btn-ghost" disabled title="No GPS data for this report">🗺️ No GPS Data</button>`;
+
+  const clearBtn = done
+    ? `<span class="cleared-note">✅ Cleared ${fmtDate(r.updated_at)}</span>`
+    : `<button class="btn btn-forest" onclick="openClear(${r.id})">Mark as Cleared</button>`;
+
+  return `
+  <div class="acard">
+    <div class="acard-thumb">
+      <img src="${r.image_url}" class="acard-img" alt="waste" onerror="this.src='https://placehold.co/200x170/dedad0/4d6550?text=No+Image'">
+      <span class="badge ${done ? 'badge-cleared' : 'badge-pending'}">${done ? '✅ Cleared' : '⏳ Pending'}</span>
+    </div>
+    <div class="acard-body">
+      <div class="acard-top">
+        <div class="acard-city">${esc(r.city)}</div>
+        <div class="acard-date">${fmtDate(r.created_at)}</div>
+      </div>
+      <div class="acard-loc">${esc(r.location)}</div>
+      <div class="acard-ph">📞 ${fmtPhone(r.phone)}</div>
+      ${gpsTag}
+      ${strip}
+      <div class="acard-foot">${routeBtn}${clearBtn}</div>
+    </div>
+  </div>`;
+}
+
+/* ──────────────────────────────────────────────
+   ROUTE MODAL
+────────────────────────────────────────────── */
+async function openRoute(id, destLat, destLng, city, locDesc) {
+  openOverlay('ov-route');
+  const content = document.getElementById('route-content');
+  content.innerHTML = `<div class="route-loading"><div class="spin"></div><p>Getting your location…</p></div>`;
+
+  // Destroy previous map instance
+  if (routeMapInst) { routeMapInst.remove(); routeMapInst = null; }
+
+  // 1. Get admin's current location
+  let adminLat, adminLng;
+  try {
+    const pos = await new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10000, enableHighAccuracy: true });
+    });
+    adminLat = pos.coords.latitude;
+    adminLng = pos.coords.longitude;
+  } catch (e) {
+    // Fallback: use city centre or just show destination-only map
+    content.innerHTML = buildRouteUI(null, null, destLat, destLng, city, locDesc, null);
+    initRouteMap(null, null, destLat, destLng, null);
+    return;
+  }
+
+  content.innerHTML = `<div class="route-loading"><div class="spin"></div><p>Fetching shortest route…</p></div>`;
+
+  // 2. Call OpenRouteService Directions API
+  let routeData = null;
+  try {
+    const orsUrl = `https://api.openrouteservice.org/v2/directions/driving-car?api_key=${ORS_KEY}&start=${adminLng},${adminLat}&end=${destLng},${destLat}`;
+    const orsRes = await fetch(orsUrl);
+    if (orsRes.ok) {
+      routeData = await orsRes.json();
+    }
+  } catch (e) {
+    // Will show map without route line
+  }
+
+  content.innerHTML = buildRouteUI(adminLat, adminLng, destLat, destLng, city, locDesc, routeData);
+  initRouteMap(adminLat, adminLng, destLat, destLng, routeData);
+}
+
+function buildRouteUI(adminLat, adminLng, destLat, destLng, city, locDesc, routeData) {
+  const hasAdmin  = adminLat !== null && adminLng !== null;
+  const hasRoute  = routeData && routeData.features && routeData.features[0];
+  const summary   = hasRoute ? routeData.features[0].properties.summary : null;
+
+  let warnHtml = '';
+  if (!hasAdmin) {
+    warnHtml = `<div class="route-warn">⚠️ Your location could not be detected. Showing only the waste site on the map. Allow location access in your browser to see a route.</div>`;
+  } else if (!hasRoute) {
+    warnHtml = `<div class="route-warn">⚠️ Route data unavailable (API limit or network issue). The map shows both locations — use your preferred navigation app for directions.</div>`;
+  }
+
+  let statsHtml = '';
+  if (summary) {
+    const km  = (summary.distance / 1000).toFixed(1);
+    const min = Math.round(summary.duration / 60);
+    const hrs = Math.floor(min / 60);
+    const rem = min % 60;
+    const timeStr = hrs > 0 ? `${hrs}h ${rem}m` : `${min} min`;
+    statsHtml = `
+    <div class="route-info-bar">
+      <div class="route-stat"><div class="route-stat-val">${km} km</div><div class="route-stat-lbl">Distance</div></div>
+      <div class="route-stat"><div class="route-stat-val">${timeStr}</div><div class="route-stat-lbl">Drive Time</div></div>
+      <div class="route-stat"><div class="route-stat-val">${city}</div><div class="route-stat-lbl">Destination</div></div>
+    </div>`;
+  }
+
+  let stepsHtml = '';
+  if (hasRoute) {
+    const steps = routeData.features[0].properties.segments[0].steps || [];
+    if (steps.length) {
+      stepsHtml = `
+      <div style="font-size:.78rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-4);margin-bottom:.5rem;">Turn-by-Turn Directions</div>
+      <div class="route-steps">
+        ${steps.map((s, i) => `
+        <div class="route-step">
+          <div class="route-step-num">${i + 1}</div>
+          <div>${cleanInstruction(s.instruction)} <span style="color:var(--ink-4);font-size:.78rem;">(${(s.distance).toFixed(0)} m)</span></div>
+        </div>`).join('')}
+      </div>`;
+    }
+  }
+
+  const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${destLat},${destLng}&travelmode=driving`;
+
+  return `
+    ${warnHtml}
+    <div style="font-size:.83rem;color:var(--ink-3);margin-bottom:.75rem;line-height:1.5;">
+      📍 <strong style="color:var(--ink)">${locDesc}</strong> — ${city}
+    </div>
+    ${statsHtml}
+    <div id="route-map"></div>
+    ${stepsHtml}
+    <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-top:.75rem;">
+      <a href="${gmapsUrl}" target="_blank" class="btn btn-forest">📱 Open in Google Maps</a>
+      <button class="btn btn-ghost" onclick="closeOverlay('ov-route')">Close</button>
+    </div>`;
+}
+
+function cleanInstruction(text) {
+  return (text || '').replace(/<[^>]*>/g, '');
+}
+
+function initRouteMap(adminLat, adminLng, destLat, destLng, routeData) {
+  // Wait for DOM paint
+  setTimeout(() => {
+    const mapEl = document.getElementById('route-map');
+    if (!mapEl) return;
+
+    const centerLat = adminLat !== null ? (parseFloat(adminLat) + parseFloat(destLat)) / 2 : destLat;
+    const centerLng = adminLng !== null ? (parseFloat(adminLng) + parseFloat(destLng)) / 2 : destLng;
+
+    routeMapInst = L.map('route-map', { zoomControl: true }).setView([centerLat, centerLng], 13);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19
+    }).addTo(routeMapInst);
+
+    // Waste site marker
+    const wasteIcon = L.divIcon({
+      html: `<div style="background:#d4882a;width:36px;height:36px;border-radius:50%;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,.35)">🗑️</div>`,
+      className: '',
+      iconSize: [36, 36],
+      iconAnchor: [18, 18]
+    });
+    L.marker([destLat, destLng], { icon: wasteIcon })
+      .addTo(routeMapInst)
+      .bindPopup('<strong>🗑️ Waste Location</strong>', { maxWidth: 200 })
+      .openPopup();
+
+    // Admin marker
+    if (adminLat !== null) {
+      const adminIcon = L.divIcon({
+        html: `<div style="background:#1e5c3a;width:36px;height:36px;border-radius:50%;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,.35)">🏛️</div>`,
+        className: '',
+        iconSize: [36, 36],
+        iconAnchor: [18, 18]
+      });
+      L.marker([adminLat, adminLng], { icon: adminIcon })
+        .addTo(routeMapInst)
+        .bindPopup('<strong>🏛️ Your Location</strong>', { maxWidth: 200 });
+    }
+
+    // Draw route polyline if available
+    if (routeData && routeData.features && routeData.features[0]) {
+      const coords = routeData.features[0].geometry.coordinates;
+      // ORS returns [lng, lat] — flip for Leaflet
+      const latLngs = coords.map(c => [c[1], c[0]]);
+      L.polyline(latLngs, {
+        color: '#1e5c3a',
+        weight: 5,
+        opacity: 0.85,
+        lineCap: 'round',
+        lineJoin: 'round'
+      }).addTo(routeMapInst);
+
+      // Fit map to route
+      const group = L.featureGroup(latLngs.map(ll => L.marker(ll)));
+      routeMapInst.fitBounds(group.getBounds().pad(0.12));
+    } else if (adminLat !== null) {
+      // Fit to just the two points
+      routeMapInst.fitBounds([[adminLat, adminLng], [destLat, destLng]], { padding: [40, 40] });
+    }
+  }, 80);
+}
+
+/* ──────────────────────────────────────────────
+   MARK CLEARED
+────────────────────────────────────────────── */
+function openClear(id) {
+  document.getElementById('cm-id').value = id;
+  document.getElementById('cm-file').value = '';
+  const prev = document.getElementById('cm-prev');
+  if (prev) { prev.style.display = 'none'; prev.src = ''; }
+  const zone = document.getElementById('cm-zone');
+  zone.innerHTML = '<div class="drop-icon">✅</div><div class="drop-text"><strong>Click to upload</strong> or drag & drop<br><small style="color:var(--ink-4)">Photo of the cleaned area</small></div>';
+  hideAlert('cm-alert');
+  openOverlay('ov-clear');
+}
+
+async function submitClear() {
+  const id   = document.getElementById('cm-id').value;
+  const file = document.getElementById('cm-file').files[0];
+  if (!file) { showAlert('cm-alert', '❌ Please upload a photo of the cleared area.', 'err'); return; }
+
+  const btn = document.getElementById('cm-btn');
+  btn.disabled = true; btn.textContent = '📤 Uploading…';
+  try {
+    const fd = new FormData();
+    fd.append('key', IMGKEY);
+    fd.append('image', file);
+    fd.append('name', `cleared_${id}_${Date.now()}`);
+    const uploadResponse = await fetch(IMGBB, { method: 'POST', body: fd });
+    const uploadResult = await uploadResponse.json();
+    if (!uploadResult.success) throw new Error(uploadResult.error?.message || 'Image upload failed');
+
+    btn.textContent = '💾 Saving…';
+    const updateResponse = await fetch(`${API}/api/waste/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'completed', cleared_image_url: uploadResult.data.url })
+    });
+    const updateResult = await updateResponse.json();
+    if (!updateResult.success) throw new Error(updateResult.message || 'Update failed');
+
+    closeOverlay('ov-clear');
+    showAlert('a-alert', '✅ Waste marked as cleared and proof photo saved!', 'ok');
+    await loadAdminReports();
+  } catch (e) {
+    showAlert('cm-alert', '❌ ' + (e.message || 'Failed. Please try again.'), 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Confirm Cleared';
+  }
+}
+
+/* ──────────────────────────────────────────────
+   OVERLAYS
+────────────────────────────────────────────── */
+function openOverlay(id)  { document.getElementById(id).classList.add('open'); document.body.style.overflow = 'hidden'; }
+function closeOverlay(id) {
+  document.getElementById(id).classList.remove('open');
+  document.body.style.overflow = '';
+  // Clean up route map
+  if (id === 'ov-route' && routeMapInst) { routeMapInst.remove(); routeMapInst = null; }
+}
+document.querySelectorAll('.overlay').forEach(o => {
+  o.addEventListener('click', e => { if (e.target === o) closeOverlay(o.id); });
+});
+
+/* ──────────────────────────────────────────────
+   FILE HELPERS
+────────────────────────────────────────────── */
+function previewImg(input, prevId, zoneId) {
+  const f = input.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = e => {
+    const p = document.getElementById(prevId);
+    if (p) { p.src = e.target.result; p.style.display = 'block'; }
+    const z = document.getElementById(zoneId);
+    if (z) { const t = z.querySelector('.drop-text'); if (t) t.innerHTML = `<strong style="color:var(--forest)">✅ ${f.name}</strong>`; }
+  };
+  r.readAsDataURL(f);
+}
+function onDragOver(e, zid)  { e.preventDefault(); const el = document.getElementById(zid); if (el) el.classList.add('drag'); }
+function onDragLeave(zid)    { const el = document.getElementById(zid); if (el) el.classList.remove('drag'); }
+function onDrop(e, fid, zid, pid) {
+  e.preventDefault();
+  const z = document.getElementById(zid); if (z) z.classList.remove('drag');
+  const f = e.dataTransfer.files[0]; if (!f || !f.type.startsWith('image/')) return;
+  const dt = new DataTransfer(); dt.items.add(f);
+  const inp = document.getElementById(fid); if (inp) inp.files = dt.files;
+  previewImg(inp, pid, zid);
+}
+
+/* ──────────────────────────────────────────────
+   ALERTS & UTILS
+────────────────────────────────────────────── */
+function showAlert(id, msg, type) {
+  const el = document.getElementById(id); if (!el) return;
+  el.className = 'alert alert-' + (type === 'ok' ? 'ok' : 'err') + ' on';
+  el.innerHTML = msg;
+  if (type === 'ok') setTimeout(() => el.classList.remove('on'), 4000);
+}
+function hideAlert(id) { const el = document.getElementById(id); if (el) el.classList.remove('on'); }
+function esc(s)   { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+function fmtPhone(p) { const c = (p||'').replace(/\D/g,''); return c.length===10 ? c.slice(0,5)+'-'+c.slice(5) : p; }
+function fmtDate(d)  { if (!d) return ''; return new Date(d).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}); }
+</script>
+</body>
+</html>
